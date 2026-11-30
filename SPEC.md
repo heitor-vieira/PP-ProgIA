@@ -11,6 +11,7 @@
 - **Front-end:** HTML5, CSS3 e JavaScript (ES6+ modular, sem frameworks externos ou etapas de build).
 - **Execução:** 100% client-side, rodando diretamente ao abrir `index.html` no navegador.
 - **Design Data-Driven:** O motor do jogo (`engine.js`) e o renderizador (`renderer.js`) são totalmente desacoplados das fases, que são carregadas a partir de arquivos JSON.
+- **Fases personalizadas:** O editor integrado permite criar e jogar fases no navegador. Elas seguem o mesmo contrato de dados das fases padrão, são validadas e ficam salvas no `localStorage` do navegador; podem ser excluídas pela interface.
 
 ## 3. Estrutura de Diretórios
 ```text
@@ -22,6 +23,7 @@
 │   ├── main.js         # Controlador principal e eventos de interface
 │   ├── engine.js       # Interpretador de comandos, estado do robô e detecção de colisão/vitória
 │   ├── renderer.js     # Desenho do grid 2D, obstáculos, objetivos e animações
+│   ├── custom-levels.js # Validação e persistência local das fases personalizadas
 │   └── levelLoader.js  # Leitura e validação dos arquivos JSON de fase
 ├── levels/             # Arquivos level_01.json até level_08.json
 ├── SPEC.md             # Especificação arquitetural (contexto fixo para IA)

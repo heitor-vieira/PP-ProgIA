@@ -8,6 +8,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const levelSelect = document.getElementById("level-select");
   const btnPrevLevel = document.getElementById("btn-prev-level");
   const btnNextLevel = document.getElementById("btn-next-level");
+  const btnCreateLevel = document.getElementById("btn-create-level");
+  const btnDeleteLevel = document.getElementById("btn-delete-level");
+  const levelEditor = document.getElementById("level-editor");
+  const levelForm = document.getElementById("level-form");
+  const editorGrid = document.getElementById("editor-grid");
+  const editorRows = document.getElementById("editor-rows");
+  const editorCols = document.getElementById("editor-cols");
+  const btnCloseEditor = document.getElementById("btn-close-editor");
+  const btnCancelEditor = document.getElementById("btn-cancel-editor");
   const conceptBadge = document.getElementById("concept-badge");
   const levelTitle = document.getElementById("level-title");
   const levelObjective = document.getElementById("level-objective");
@@ -32,8 +41,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const renderer = new Renderer(canvas);
   const engine = new GameEngine();
 
+  let customLevels = [];
+  let allLevels = [...LEVELS];
   let currentLevelIndex = 0;
   let program = []; // Fila de comandos montada pelo jogador
+  let editorMap = [];
+  let selectedTile = 1;
 
   const commandLabels = {
     mover: { icon: "⬆", queueLabel: "mover()" },
@@ -82,24 +95,41 @@ document.addEventListener("DOMContentLoaded", () => {
   // Inicializa seletor de fases
   function initLevelSelector() {
     levelSelect.innerHTML = "";
-    LEVELS.forEach((lvl, index) => {
+    allLevels.forEach((lvl, index) => {
       const option = document.createElement("option");
       option.value = index;
-      option.textContent = lvl.titulo;
+      option.textContent = lvl.id.toString().startsWith("custom-")
+        ? `${lvl.titulo} (personalizada)`
+        : lvl.titulo;
       levelSelect.appendChild(option);
     });
   }
 
+  function loadCustomLevels() {
+    let loadError = null;
+    try {
+      customLevels = CustomLevels.readAll();
+    } catch (error) {
+      customLevels = [];
+      loadError = error;
+    }
+
+    allLevels = [...LEVELS, ...customLevels];
+    initLevelSelector();
+    return loadError;
+  }
+
   // Carrega uma fase pelo índice
   function selectLevel(index) {
-    if (index < 0 || index >= LEVELS.length) return;
+    if (index < 0 || index >= allLevels.length) return;
 
     currentLevelIndex = index;
-    const level = LEVELS[currentLevelIndex];
+    const level = allLevels[currentLevelIndex];
 
     levelSelect.value = String(currentLevelIndex);
     btnPrevLevel.disabled = currentLevelIndex === 0;
-    btnNextLevel.disabled = currentLevelIndex === LEVELS.length - 1;
+    btnNextLevel.disabled = currentLevelIndex === allLevels.length - 1;
+    btnDeleteLevel.classList.toggle("hidden", !String(level.id).startsWith("custom-"));
 
     conceptBadge.textContent = level.conceito;
     levelTitle.textContent = level.titulo;
@@ -132,7 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function updateBlockCounter() {
-    const limit = LEVELS[currentLevelIndex].limiteBlocos;
+    const limit = allLevels[currentLevelIndex].limiteBlocos;
     blockCounter.textContent = `${program.length} / ${limit} blocos`;
     blockCounter.classList.toggle("limit-reached", program.length >= limit);
   }
@@ -218,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Comentário inicial da fase
     codeViewerEl.appendChild(
-      createCodeLine(currentLineNum++, `${config.commentPrefix} ${LEVELS[currentLevelIndex].titulo}`, {
+      createCodeLine(currentLineNum++, `${config.commentPrefix} ${allLevels[currentLevelIndex].titulo}`, {
         isComment: true
       })
     );
@@ -266,7 +296,7 @@ document.addEventListener("DOMContentLoaded", () => {
     btnClear.disabled = disabled;
     levelSelect.disabled = disabled;
     btnPrevLevel.disabled = disabled || currentLevelIndex === 0;
-    btnNextLevel.disabled = disabled || currentLevelIndex === LEVELS.length - 1;
+    btnNextLevel.disabled = disabled || currentLevelIndex === allLevels.length - 1;
 
     commandPalette.querySelectorAll(".cmd-btn").forEach((btn) => {
       btn.disabled = disabled;
@@ -278,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = event.target.closest(".cmd-btn");
     if (!btn || btn.disabled) return;
 
-    const limit = LEVELS[currentLevelIndex].limiteBlocos;
+    const limit = allLevels[currentLevelIndex].limiteBlocos;
     if (program.length >= limit) {
       setFeedback(
         `Limite atingido: esta fase permite no máximo <strong>${limit} blocos</strong>. Tente otimizar sua rota!`,
@@ -334,10 +364,10 @@ document.addEventListener("DOMContentLoaded", () => {
       },
       onComplete: (successMsg) => {
         setControlsDisabled(false);
-        const hasNext = currentLevelIndex < LEVELS.length - 1;
+        const hasNext = currentLevelIndex < allLevels.length - 1;
         const extra = hasNext
           ? " Avance para a próxima fase no topo da tela!"
-          : " Você completou todas as fases da Fase 1!";
+          : " Você completou todas as fases!";
         setFeedback(`<strong>Sucesso!</strong> ${successMsg}${extra}`, "success");
       },
       onError: (errorMsg) => {
@@ -384,7 +414,187 @@ document.addEventListener("DOMContentLoaded", () => {
     hintBox.classList.toggle("hidden");
   });
 
+  function createEditorGrid(rows, cols) {
+    const grid = Array.from({ length: rows }, (_, row) =>
+      Array.from({ length: cols }, (_, col) =>
+        row === 0 || col === 0 || row === rows - 1 || col === cols - 1 ? 1 : 0
+      )
+    );
+    grid[1][1] = 2;
+    grid[rows - 2][cols - 2] = 3;
+    return grid;
+  }
+
+  function renderEditorGrid() {
+    const rows = editorMap.length;
+    const cols = editorMap[0].length;
+    const tileLabels = {
+      0: "Piso",
+      1: "Parede",
+      2: "Robô",
+      3: "Portal",
+      4: "Núcleo"
+    };
+    const tileSymbols = { 0: "", 1: "■", 2: "🤖", 3: "◎", 4: "◆" };
+
+    editorGrid.innerHTML = "";
+    editorGrid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    editorMap.forEach((row, rowIndex) => {
+      row.forEach((tile, colIndex) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "editor-cell";
+        cell.dataset.row = rowIndex;
+        cell.dataset.col = colIndex;
+        cell.dataset.tile = tile;
+        cell.textContent = tileSymbols[tile];
+        cell.setAttribute(
+          "aria-label",
+          `Linha ${rowIndex + 1}, coluna ${colIndex + 1}: ${tileLabels[tile]}`
+        );
+        editorGrid.appendChild(cell);
+      });
+    });
+  }
+
+  function showEditor() {
+    editorMap = createEditorGrid(Number(editorRows.value), Number(editorCols.value));
+    renderEditorGrid();
+    levelEditor.classList.remove("hidden");
+    btnCreateLevel.disabled = true;
+    levelEditor.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function hideEditor() {
+    levelEditor.classList.add("hidden");
+    btnCreateLevel.disabled = false;
+  }
+
+  function resizeEditorGrid() {
+    const rows = Number(editorRows.value);
+    const cols = Number(editorCols.value);
+    if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 4 || rows > 12 || cols < 4 || cols > 12) {
+      return;
+    }
+
+    const resized = createEditorGrid(rows, cols);
+    const previousStart = editorMap.flatMap((row, rowIndex) =>
+      row.map((tile, colIndex) => tile === 2 ? [rowIndex, colIndex] : null)
+    ).find(Boolean);
+    const previousGoal = editorMap.flatMap((row, rowIndex) =>
+      row.map((tile, colIndex) => tile === 3 ? [rowIndex, colIndex] : null)
+    ).find(Boolean);
+
+    editorMap.forEach((row, rowIndex) => {
+      row.forEach((tile, colIndex) => {
+        if (rowIndex < rows && colIndex < cols && tile !== 2 && tile !== 3) {
+          resized[rowIndex][colIndex] = tile;
+        }
+      });
+    });
+
+    if (previousStart && previousStart[0] < rows && previousStart[1] < cols) {
+      resized[1][1] = 0;
+      resized[previousStart[0]][previousStart[1]] = 2;
+    }
+    if (previousGoal && previousGoal[0] < rows && previousGoal[1] < cols) {
+      resized[rows - 2][cols - 2] = 0;
+      resized[previousGoal[0]][previousGoal[1]] = 3;
+    }
+
+    editorMap = resized;
+    renderEditorGrid();
+  }
+
+  function setFeedbackText(message, type) {
+    feedbackBox.textContent = message;
+    feedbackBox.className = `feedback-box status-${type}`;
+  }
+
+  btnCreateLevel.addEventListener("click", showEditor);
+  btnCloseEditor.addEventListener("click", hideEditor);
+  btnCancelEditor.addEventListener("click", hideEditor);
+  editorRows.addEventListener("change", resizeEditorGrid);
+  editorCols.addEventListener("change", resizeEditorGrid);
+
+  document.querySelectorAll(".tile-option").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedTile = Number(button.dataset.tile);
+      document.querySelectorAll(".tile-option").forEach((option) => {
+        const isSelected = option === button;
+        option.classList.toggle("is-selected", isSelected);
+        option.setAttribute("aria-pressed", String(isSelected));
+      });
+    });
+  });
+
+  editorGrid.addEventListener("click", (event) => {
+    const cell = event.target.closest(".editor-cell");
+    if (!cell) return;
+
+    const row = Number(cell.dataset.row);
+    const col = Number(cell.dataset.col);
+    if (selectedTile === 2 || selectedTile === 3) {
+      editorMap.forEach((cells, rowIndex) => {
+        cells.forEach((tile, colIndex) => {
+          if (tile === selectedTile) editorMap[rowIndex][colIndex] = 0;
+        });
+      });
+    }
+    editorMap[row][col] = selectedTile;
+    renderEditorGrid();
+  });
+
+  levelForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const level = {
+      titulo: document.getElementById("editor-title-input").value.trim(),
+      conceito: document.getElementById("editor-concept-input").value.trim(),
+      objetivoTexto: document.getElementById("editor-objective-input").value.trim(),
+      dica: document.getElementById("editor-hint-input").value.trim(),
+      grid: editorMap.map((row) => [...row]),
+      direcaoInicial: document.getElementById("editor-direction").value,
+      comandosPermitidos: ["mover", "virar_esquerda", "virar_direita"],
+      limiteBlocos: Number(document.getElementById("editor-limit").value)
+    };
+
+    try {
+      const savedLevel = CustomLevels.save(level);
+      customLevels = CustomLevels.readAll();
+      allLevels = [...LEVELS, ...customLevels];
+      initLevelSelector();
+      hideEditor();
+      selectLevel(allLevels.findIndex((item) => item.id === savedLevel.id));
+      setFeedbackText("Fase salva neste navegador e pronta para jogar.", "success");
+    } catch (error) {
+      setFeedbackText(`Não foi possível salvar a fase: ${error.message}`, "error");
+    }
+  });
+
+  btnDeleteLevel.addEventListener("click", () => {
+    const level = allLevels[currentLevelIndex];
+    if (!level || !String(level.id).startsWith("custom-")) return;
+    if (!window.confirm(`Excluir a fase "${level.titulo}" deste navegador?`)) return;
+
+    try {
+      CustomLevels.remove(level.id);
+      customLevels = CustomLevels.readAll();
+      allLevels = [...LEVELS, ...customLevels];
+      initLevelSelector();
+      selectLevel(Math.min(currentLevelIndex, allLevels.length - 1));
+      setFeedbackText("Fase personalizada excluída.", "idle");
+    } catch (error) {
+      setFeedbackText(`Não foi possível excluir a fase: ${error.message}`, "error");
+    }
+  });
+
   // Inicialização
-  initLevelSelector();
+  const customLevelLoadError = loadCustomLevels();
   selectLevel(0);
+  if (customLevelLoadError) {
+    setFeedbackText(
+      `Não foi possível carregar as fases personalizadas: ${customLevelLoadError.message}`,
+      "error"
+    );
+  }
 });

@@ -23,6 +23,8 @@
         <option value="0">Fase 1: Primeiros Passos</option>
       </select>
       <button id="btn-next-level" class="btn btn-ghost" title="Próxima fase">▶</button>
+      <button id="btn-create-level" class="btn btn-outline">＋ Criar fase</button>
+      <button id="btn-delete-level" class="btn btn-danger-outline hidden">Excluir fase</button>
       <span id="concept-badge" class="badge">Sequência Lógica</span>
     </div>
   </header>
@@ -38,6 +40,79 @@
     </div>
     <div id="hint-box" class="hint-box hidden">
       <strong>Dica:</strong> <span id="level-hint">Conte quantos quadrados existem até o portal antes de executar.</span>
+    </div>
+  </section>
+
+  <section id="level-editor" class="level-editor hidden" aria-labelledby="editor-title">
+    <div class="editor-heading">
+      <div>
+        <h2 id="editor-title">Criar uma fase</h2>
+        <p>Escolha uma peça e clique nas células para montar o tabuleiro.</p>
+      </div>
+      <button id="btn-close-editor" class="btn btn-ghost" type="button" aria-label="Fechar editor">✕</button>
+    </div>
+
+    <div class="editor-layout">
+      <form id="level-form" class="editor-fields">
+        <label>
+          Nome da fase
+          <input id="editor-title-input" name="title" type="text" maxlength="60" required value="Minha fase" />
+        </label>
+        <label>
+          Conceito
+          <input id="editor-concept-input" name="concept" type="text" maxlength="40" required value="Desafio personalizado" />
+        </label>
+        <label>
+          Objetivo
+          <textarea id="editor-objective-input" name="objective" maxlength="160" required>Guie o robô até o portal.</textarea>
+        </label>
+        <label>
+          Dica
+          <textarea id="editor-hint-input" name="hint" maxlength="160" required>Planeje sua rota antes de executar.</textarea>
+        </label>
+        <div class="editor-options">
+          <label>
+            Linhas
+            <input id="editor-rows" type="number" min="4" max="12" value="7" required />
+          </label>
+          <label>
+            Colunas
+            <input id="editor-cols" type="number" min="4" max="12" value="7" required />
+          </label>
+          <label>
+            Direção inicial
+            <select id="editor-direction">
+              <option value="LESTE">Leste</option>
+              <option value="SUL">Sul</option>
+              <option value="OESTE">Oeste</option>
+              <option value="NORTE">Norte</option>
+            </select>
+          </label>
+          <label>
+            Limite de blocos
+            <input id="editor-limit" type="number" min="1" max="100" value="30" required />
+          </label>
+        </div>
+        <fieldset class="tile-picker">
+          <legend>Peça selecionada</legend>
+          <div class="tile-options">
+            <button type="button" class="tile-option is-selected" data-tile="1" aria-pressed="true">■ Parede</button>
+            <button type="button" class="tile-option" data-tile="0" aria-pressed="false">· Piso</button>
+            <button type="button" class="tile-option" data-tile="2" aria-pressed="false">🤖 Robô</button>
+            <button type="button" class="tile-option" data-tile="3" aria-pressed="false">◎ Portal</button>
+            <button type="button" class="tile-option" data-tile="4" aria-pressed="false">◆ Núcleo</button>
+          </div>
+        </fieldset>
+        <p class="editor-note">A fase precisa ter exatamente um robô e um portal.</p>
+        <div class="editor-actions">
+          <button id="btn-save-level" class="btn btn-primary" type="submit">Salvar fase</button>
+          <button id="btn-cancel-editor" class="btn btn-outline" type="button">Cancelar</button>
+        </div>
+      </form>
+
+      <div class="editor-board-panel">
+        <div id="editor-grid" class="editor-grid" role="group" aria-label="Tabuleiro da fase"></div>
+      </div>
     </div>
   </section>
 
@@ -130,6 +205,7 @@
 
   <!-- Scripts carregados em ordem para compatibilidade total (local file:// e servidor) -->
   <script src="js/levels.js" defer></script>
+  <script src="js/custom-levels.js" defer></script>
   <script src="js/renderer.js" defer></script>
   <script src="js/engine.js" defer></script>
   <script src="js/main.js" defer></script>
