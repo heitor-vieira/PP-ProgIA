@@ -171,6 +171,15 @@
         </button>
       </div>
 
+      <div id="loop-controls" class="loop-controls hidden">
+        <label for="repeat-count">Repetir</label>
+        <input id="repeat-count" type="number" min="2" max="10" value="3" />
+        <span>vezes</span>
+        <button id="btn-add-loop" class="btn btn-secondary btn-sm" type="button">↻ Iniciar laço</button>
+        <button id="btn-close-loop" class="btn btn-outline btn-sm hidden" type="button">Finalizar laço</button>
+        <p class="loop-help">Inicie o laço, adicione comandos e finalize-o. Não é possível aninhar laços.</p>
+      </div>
+
       <div class="queue-header">
         <h4>Seu Algoritmo <span id="block-counter" class="counter">0 / 5 blocos</span></h4>
         <button id="btn-clear" class="btn btn-ghost btn-sm">🗑 Limpar fila</button>

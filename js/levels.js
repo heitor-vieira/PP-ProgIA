@@ -72,5 +72,20 @@ const LEVELS = [
     direcaoInicial: "LESTE",
     comandosPermitidos: ["mover", "virar_esquerda", "virar_direita"],
     limiteBlocos: 13
+  },
+  {
+    id: 5,
+    titulo: "Fase 5: Laço de Repetição",
+    conceito: "Laços de Repetição",
+    objetivoTexto: "Use repita(5) para guiar o robô pelo corredor com menos blocos.",
+    dica: "Inicie um laço de 5 repetições, adicione mover() dentro dele e finalize o laço.",
+    grid: [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 2, 0, 0, 0, 0, 3, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    direcaoInicial: "LESTE",
+    comandosPermitidos: ["mover", "virar_esquerda", "virar_direita", "repita"],
+    limiteBlocos: 3
   }
 ];

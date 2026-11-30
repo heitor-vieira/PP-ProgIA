@@ -4,7 +4,7 @@
 const CustomLevels = (() => {
   const STORAGE_KEY = "codegrid.customLevels";
   const validDirections = ["NORTE", "LESTE", "SUL", "OESTE"];
-  const validCommands = ["mover", "virar_esquerda", "virar_direita"];
+  const validCommands = ["mover", "virar_esquerda", "virar_direita", "repita"];
 
   function validate(level) {
     if (!level || typeof level !== "object") {

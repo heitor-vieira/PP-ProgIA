@@ -22,7 +22,7 @@
 **Meta:** Incorporar feedbacks do primeiro Code Review, adicionar laços, condicionais e funções, e preparar o jogo para o Code Review final de 30/11.
 
 - [ ] **Ajustes Pós-Review 1:** Corrigir bugs de usabilidade ou layout apontados pelos colegas em 16/11.
-- [ ] **Laços de Repetição:** Implementar bloco `repita(N)` no motor e no gerador de código espelhado.
+- [OK] **Laços de Repetição:** Implementar bloco `repita(N)` no motor e no gerador de código espelhado.
 - [ ] **Condicionais:** Implementar sensores de ambiente (`caminho_livre()`, `obstaculo_frente()`) e bloco `se / senão`.
 - [ ] **Funções:** Adicionar suporte a uma sub-rotina (`executar_f1()`) para ensinar decomposição e reuso.
 - [ ] **Expansão de Fases:** Criar `level_05.json` a `level_08.json` explorando loops, condicionais e funções.

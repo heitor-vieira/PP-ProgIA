@@ -12,6 +12,7 @@
 - **Execução:** 100% client-side, rodando diretamente ao abrir `index.html` no navegador.
 - **Design Data-Driven:** O motor do jogo (`engine.js`) e o renderizador (`renderer.js`) são totalmente desacoplados das fases, que são carregadas a partir de arquivos JSON.
 - **Fases personalizadas:** O editor integrado permite criar e jogar fases no navegador. Elas seguem o mesmo contrato de dados das fases padrão, são validadas e ficam salvas no `localStorage` do navegador; podem ser excluídas pela interface.
+- **Laços de repetição:** As fases que permitem `repita` aceitam um laço de 2 a 10 repetições, agrupando comandos simples em um corpo. Laços não podem ser aninhados; o limite da fase conta os blocos escritos, e a execução passo a passo percorre as instruções expandidas.
 
 ## 3. Estrutura de Diretórios
 ```text
@@ -53,6 +54,7 @@ Cada fase segue rigorosamente este esquema JSON:
 ```
 - **Legenda do `grid`:** `0` = piso livre | `1` = parede/obstáculo | `2` = posição inicial do robô | `3` = objetivo final | `4` = item coletável (bônus).
 - **Direções válidas:** `"NORTE"`, `"SUL"`, `"LESTE"`, `"OESTE"`.
+- **Comando estrutural:** `"repita"` pode ser incluído em `comandosPermitidos` para habilitar laços na fase.
 
 ## 5. Regras de Execução do Motor (`engine.js`)
 - A execução ocorre passo a passo com intervalo configurável (ex.: `400ms` por instrução) para permitir visualização clara de causa e efeito.

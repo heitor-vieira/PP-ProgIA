@@ -36,6 +36,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const languageSelect = document.getElementById("language-select");
   const codeViewerEl = document.getElementById("code-viewer");
   const feedbackBox = document.getElementById("feedback-box");
+  const loopControls = document.getElementById("loop-controls");
+  const repeatCountInput = document.getElementById("repeat-count");
+  const btnAddLoop = document.getElementById("btn-add-loop");
+  const btnCloseLoop = document.getElementById("btn-close-loop");
 
   // Instâncias principais
   const renderer = new Renderer(canvas);
@@ -45,6 +49,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let allLevels = [...LEVELS];
   let currentLevelIndex = 0;
   let program = []; // Fila de comandos montada pelo jogador
+  let activeLoopIndex = null;
+  let runtimeSources = [];
+  let runtimeCodeLines = [];
   let editorMap = [];
   let selectedTile = 1;
 
@@ -60,7 +67,9 @@ document.addEventListener("DOMContentLoaded", () => {
       commentPrefix: "#",
       header: [],
       footer: [],
-      formatCommand: (cmd) => `${cmd}()`
+      formatCommand: (cmd) => `${cmd}()`,
+      formatLoopStart: (count) => `repita(${count}):`,
+      formatLoopBody: (cmd) => `    ${cmd}()`
     },
     java: {
       commentPrefix: "//",
@@ -72,7 +81,10 @@ document.addEventListener("DOMContentLoaded", () => {
         "    }",
         "}"
       ],
-      formatCommand: (cmd) => `        robo.${toCamelCase(cmd)}();`
+      formatCommand: (cmd) => `        robo.${toCamelCase(cmd)}();`,
+      formatLoopStart: (count) => `        for (int i = 0; i < ${count}; i++) {`,
+      formatLoopBody: (cmd) => `            robo.${toCamelCase(cmd)}();`,
+      formatLoopEnd: "        }"
     },
     cpp: {
       commentPrefix: "//",
@@ -84,7 +96,10 @@ document.addEventListener("DOMContentLoaded", () => {
         "    return 0;",
         "}"
       ],
-      formatCommand: (cmd) => `    robo.${cmd}();`
+      formatCommand: (cmd) => `    robo.${cmd}();`,
+      formatLoopStart: (count) => `    for (int i = 0; i < ${count}; i++) {`,
+      formatLoopBody: (cmd) => `        robo.${cmd}();`,
+      formatLoopEnd: "    }"
     }
   };
 
@@ -136,6 +151,10 @@ document.addEventListener("DOMContentLoaded", () => {
     levelObjective.textContent = level.objetivoTexto;
     levelHint.textContent = level.dica;
     hintBox.classList.add("hidden");
+    const loopsAllowed =
+      level.comandosPermitidos.includes("repita") || String(level.id).startsWith("custom-");
+    loopControls.classList.toggle("hidden", !loopsAllowed);
+    btnCloseLoop.classList.add("hidden");
 
     // Habilita apenas os comandos permitidos na fase
     const cmdButtons = commandPalette.querySelectorAll(".cmd-btn");
@@ -146,6 +165,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     program = [];
+    activeLoopIndex = null;
+    runtimeSources = [];
+    runtimeCodeLines = [];
     engine.loadLevel(level);
     setControlsDisabled(false);
     setFeedback("Pronto. Monte sua sequência de blocos e clique em <strong>Executar</strong>.", "idle");
@@ -163,8 +185,58 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateBlockCounter() {
     const limit = allLevels[currentLevelIndex].limiteBlocos;
-    blockCounter.textContent = `${program.length} / ${limit} blocos`;
-    blockCounter.classList.toggle("limit-reached", program.length >= limit);
+    const blockCount = countProgramBlocks();
+    blockCounter.textContent = `${blockCount} / ${limit} blocos`;
+    blockCounter.classList.toggle("limit-reached", blockCount >= limit);
+  }
+
+  function countProgramBlocks() {
+    return program.reduce(
+      (count, item) => count + 1 + (typeof item === "string" ? 0 : item.body.length),
+      0
+    );
+  }
+
+  function compileProgram() {
+    try {
+      const compiled = engine.compileProgram(program);
+      runtimeSources = compiled.sources;
+      runtimeCodeLines = compiled.sources.map((source) => source.codeLine);
+      return compiled.commands;
+    } catch (error) {
+      setFeedback(`Não foi possível compilar o algoritmo: ${error.message}`, "error");
+      return null;
+    }
+  }
+
+  function prepareProgramForExecution() {
+    if (activeLoopIndex !== null) {
+      setFeedback("Finalize o laço antes de executar o algoritmo.", "error");
+      return null;
+    }
+
+    if (program.some((item) => typeof item !== "string" && item.body.length === 0)) {
+      setFeedback("Remova ou preencha os laços vazios antes de executar.", "error");
+      return null;
+    }
+
+    return compileProgram();
+  }
+
+  function removeProgramItem(index) {
+    if (activeLoopIndex === index) {
+      activeLoopIndex = null;
+      btnCloseLoop.classList.add("hidden");
+    } else if (activeLoopIndex !== null && index < activeLoopIndex) {
+      activeLoopIndex--;
+    }
+
+    program.splice(index, 1);
+    if (engine.status !== "idle") engine.reset();
+    runtimeSources = [];
+    runtimeCodeLines = [];
+    setFeedback("Bloco removido. Tabuleiro reiniciado.", "idle");
+    refreshAllViews();
   }
 
   function renderProgramQueue(activeIndex) {
@@ -179,11 +251,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const isRunning = engine.status === "running";
+    const activeSource = runtimeSources[activeIndex];
 
-    program.forEach((cmd, idx) => {
+    function createCommandItem(cmd, topIndex, bodyIndex = null) {
       const li = document.createElement("li");
       li.className = "queue-item";
-      if (idx === activeIndex) {
+      const isActive = activeSource &&
+        activeSource.topIndex === topIndex &&
+        activeSource.bodyIndex === bodyIndex;
+      if (isActive) {
         li.classList.add("active");
       }
 
@@ -192,7 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const numSpan = document.createElement("span");
       numSpan.className = "step-num";
-      numSpan.textContent = `${idx + 1}.`;
+      numSpan.textContent = bodyIndex === null ? `${topIndex + 1}.` : `${bodyIndex + 1}.`;
 
       const labelSpan = document.createElement("span");
       labelSpan.textContent = `${commandLabels[cmd].icon} ${commandLabels[cmd].queueLabel}`;
@@ -207,15 +283,63 @@ document.addEventListener("DOMContentLoaded", () => {
         removeBtn.title = "Remover bloco";
         removeBtn.textContent = "✕";
         removeBtn.addEventListener("click", () => {
-          program.splice(idx, 1);
-          engine.reset();
+          if (bodyIndex === null) {
+            removeProgramItem(topIndex);
+            return;
+          }
+          program[topIndex].body.splice(bodyIndex, 1);
+          if (engine.status !== "idle") engine.reset();
+          runtimeSources = [];
+          runtimeCodeLines = [];
           setFeedback("Bloco removido. Tabuleiro reiniciado.", "idle");
           refreshAllViews();
         });
         li.appendChild(removeBtn);
       }
 
-      programQueueEl.appendChild(li);
+      return li;
+    }
+
+    program.forEach((item, topIndex) => {
+      if (typeof item === "string") {
+        programQueueEl.appendChild(createCommandItem(item, topIndex));
+        return;
+      }
+
+      const loop = document.createElement("li");
+      loop.className = "loop-container";
+      const heading = document.createElement("div");
+      heading.className = "loop-heading";
+      const title = document.createElement("span");
+      title.textContent = `↻ repita(${item.count})`;
+      heading.appendChild(title);
+
+      if (!isRunning) {
+        const removeLoop = document.createElement("button");
+        removeLoop.className = "remove-block-btn";
+        removeLoop.type = "button";
+        removeLoop.title = "Remover laço";
+        removeLoop.textContent = "✕";
+        removeLoop.addEventListener("click", () => removeProgramItem(topIndex));
+        heading.appendChild(removeLoop);
+      }
+
+      const body = document.createElement("ol");
+      body.className = "loop-body";
+      if (item.body.length === 0) {
+        const emptyBody = document.createElement("li");
+        emptyBody.className = "loop-empty";
+        emptyBody.textContent = "Adicione comandos ao laço usando a paleta.";
+        body.appendChild(emptyBody);
+      } else {
+        item.body.forEach((command, bodyIndex) => {
+          body.appendChild(createCommandItem(command, topIndex, bodyIndex));
+        });
+      }
+
+      loop.appendChild(heading);
+      loop.appendChild(body);
+      programQueueEl.appendChild(loop);
     });
   }
 
@@ -243,7 +367,6 @@ document.addEventListener("DOMContentLoaded", () => {
     codeViewerEl.innerHTML = "";
     const langKey = languageSelect ? languageSelect.value : "python";
     const config = languageConfig[langKey] || languageConfig.python;
-
     let currentLineNum = 1;
 
     // Comentário inicial da fase
@@ -269,13 +392,30 @@ document.addEventListener("DOMContentLoaded", () => {
         )
       );
     } else {
-      program.forEach((cmd, idx) => {
-        const formattedCode = config.formatCommand(cmd);
+      const activeSource = runtimeSources[activeIndex];
+      program.forEach((item, topIndex) => {
+        if (typeof item === "string") {
+          codeViewerEl.appendChild(createCodeLine(
+            currentLineNum++,
+            config.formatCommand(item),
+            { isActive: activeSource?.topIndex === topIndex && activeSource.bodyIndex === null }
+          ));
+          return;
+        }
+
         codeViewerEl.appendChild(
-          createCodeLine(currentLineNum++, formattedCode, {
-            isActive: idx === activeIndex
-          })
+          createCodeLine(currentLineNum++, config.formatLoopStart(item.count))
         );
+        item.body.forEach((command, bodyIndex) => {
+          codeViewerEl.appendChild(createCodeLine(
+            currentLineNum++,
+            config.formatLoopBody(command),
+            { isActive: activeSource?.topIndex === topIndex && activeSource.bodyIndex === bodyIndex }
+          ));
+        });
+        if (config.formatLoopEnd) {
+          codeViewerEl.appendChild(createCodeLine(currentLineNum++, config.formatLoopEnd));
+        }
       });
     }
 
@@ -297,6 +437,8 @@ document.addEventListener("DOMContentLoaded", () => {
     levelSelect.disabled = disabled;
     btnPrevLevel.disabled = disabled || currentLevelIndex === 0;
     btnNextLevel.disabled = disabled || currentLevelIndex === allLevels.length - 1;
+    btnAddLoop.disabled = disabled;
+    btnCloseLoop.disabled = disabled;
 
     commandPalette.querySelectorAll(".cmd-btn").forEach((btn) => {
       btn.disabled = disabled;
@@ -309,7 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!btn || btn.disabled) return;
 
     const limit = allLevels[currentLevelIndex].limiteBlocos;
-    if (program.length >= limit) {
+    if (countProgramBlocks() >= limit) {
       setFeedback(
         `Limite atingido: esta fase permite no máximo <strong>${limit} blocos</strong>. Tente otimizar sua rota!`,
         "error"
@@ -321,7 +463,13 @@ document.addEventListener("DOMContentLoaded", () => {
       engine.reset();
     }
 
-    program.push(btn.dataset.cmd);
+    if (activeLoopIndex === null) {
+      program.push(btn.dataset.cmd);
+    } else {
+      program[activeLoopIndex].body.push(btn.dataset.cmd);
+    }
+    runtimeSources = [];
+    runtimeCodeLines = [];
     setFeedback("Bloco adicionado. Clique em <strong>Executar</strong> para testar.", "idle");
     refreshAllViews();
   });
@@ -333,10 +481,61 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  btnAddLoop.addEventListener("click", () => {
+    if (activeLoopIndex !== null) {
+      setFeedback("Finalize o laço atual antes de criar outro. Laços aninhados não estão disponíveis.", "error");
+      return;
+    }
+
+    const count = Number(repeatCountInput.value);
+    if (!Number.isInteger(count) || count < 2 || count > 10) {
+      setFeedback("Escolha um número de repetições entre 2 e 10.", "error");
+      return;
+    }
+
+    const limit = allLevels[currentLevelIndex].limiteBlocos;
+    if (countProgramBlocks() + 2 > limit) {
+      setFeedback(
+        `O laço e seu primeiro comando precisam caber no limite de <strong>${limit} blocos</strong>.`,
+        "error"
+      );
+      return;
+    }
+
+    if (engine.status !== "idle") engine.reset();
+    program.push({ type: "repeat", count, body: [] });
+    activeLoopIndex = program.length - 1;
+    runtimeSources = [];
+    runtimeCodeLines = [];
+    btnCloseLoop.classList.remove("hidden");
+    setFeedback(
+      `Laço iniciado: adicione os comandos que serão repetidos ${count} vezes e finalize o bloco.`,
+      "idle"
+    );
+    refreshAllViews();
+  });
+
+  btnCloseLoop.addEventListener("click", () => {
+    if (activeLoopIndex === null) return;
+    if (program[activeLoopIndex].body.length === 0) {
+      setFeedback("Adicione pelo menos um comando ao laço antes de finalizá-lo.", "error");
+      return;
+    }
+
+    activeLoopIndex = null;
+    btnCloseLoop.classList.add("hidden");
+    setFeedback("Laço finalizado. O algoritmo está pronto para executar.", "idle");
+    refreshAllViews();
+  });
+
   // Eventos: Limpar fila e Resetar tabuleiro
   btnClear.addEventListener("click", () => {
     program = [];
+    activeLoopIndex = null;
+    btnCloseLoop.classList.add("hidden");
     engine.reset();
+    runtimeSources = [];
+    runtimeCodeLines = [];
     setFeedback("Fila de comandos limpa.", "idle");
     refreshAllViews();
   });
@@ -350,10 +549,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Evento: Executar algoritmo completo
   btnRun.addEventListener("click", async () => {
+    const commands = prepareProgramForExecution();
+    if (commands === null) return;
+
     const delayMs = Number(speedSelect.value) || 420;
     setControlsDisabled(true);
 
-    await engine.run(program, delayMs, {
+    await engine.run(commands, delayMs, {
       onUpdate: (state, infoMsg) => {
         renderProgramQueue(state.currentStepIndex);
         renderCodeViewer(state.currentStepIndex);
@@ -379,7 +581,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Evento: Executar passo a passo
   btnStep.addEventListener("click", () => {
-    engine.step(program, {
+    const commands = prepareProgramForExecution();
+    if (commands === null) return;
+
+    engine.step(commands, {
       onUpdate: (state, infoMsg) => {
         renderProgramQueue(state.currentStepIndex);
         renderCodeViewer(state.currentStepIndex);
@@ -554,7 +759,7 @@ document.addEventListener("DOMContentLoaded", () => {
       dica: document.getElementById("editor-hint-input").value.trim(),
       grid: editorMap.map((row) => [...row]),
       direcaoInicial: document.getElementById("editor-direction").value,
-      comandosPermitidos: ["mover", "virar_esquerda", "virar_direita"],
+      comandosPermitidos: ["mover", "virar_esquerda", "virar_direita", "repita"],
       limiteBlocos: Number(document.getElementById("editor-limit").value)
     };
 

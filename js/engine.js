@@ -30,6 +30,56 @@ class GameEngine {
   }
 
   /**
+   * Expande os laços para instruções sequenciais e mantém a origem de cada passo.
+   */
+  compileProgram(program) {
+    if (!Array.isArray(program)) {
+      throw new Error("O algoritmo precisa ser uma lista de blocos.");
+    }
+
+    const validCommands = ["mover", "virar_esquerda", "virar_direita"];
+    const commands = [];
+    const sources = [];
+    let codeLine = 0;
+
+    program.forEach((item, topIndex) => {
+      if (typeof item === "string") {
+        if (!validCommands.includes(item)) {
+          throw new Error(`Comando inválido no bloco ${topIndex + 1}.`);
+        }
+        commands.push(item);
+        sources.push({ topIndex, bodyIndex: null, codeLine });
+        codeLine++;
+        return;
+      }
+
+      if (!item || item.type !== "repeat") {
+        throw new Error(`Estrutura inválida no bloco ${topIndex + 1}.`);
+      }
+      if (!Number.isInteger(item.count) || item.count < 2 || item.count > 10) {
+        throw new Error(`O laço no bloco ${topIndex + 1} deve repetir de 2 a 10 vezes.`);
+      }
+      if (!Array.isArray(item.body) || item.body.length === 0) {
+        throw new Error(`Adicione comandos ao laço do bloco ${topIndex + 1}.`);
+      }
+      if (item.body.some((command) => !validCommands.includes(command))) {
+        throw new Error(`O laço no bloco ${topIndex + 1} contém um comando inválido.`);
+      }
+
+      codeLine++;
+      for (let iteration = 0; iteration < item.count; iteration++) {
+        item.body.forEach((command, bodyIndex) => {
+          commands.push(command);
+          sources.push({ topIndex, bodyIndex, codeLine: codeLine + bodyIndex });
+        });
+      }
+      codeLine += item.body.length;
+    });
+
+    return { commands, sources };
+  }
+
+  /**
    * Restaura o robô e os itens coletáveis para o início da fase atual.
    */
   reset() {
@@ -106,8 +156,9 @@ class GameEngine {
       if (result.won) {
         this.status = "success";
         onUpdate(this.getState());
+        const instructionLabel = commands.length === 1 ? "instrução" : "instruções";
         onComplete(
-          `Missão concluída com ${commands.length} bloco(s)! Todos os objetivos foram alcançados.`
+          `Missão concluída após executar ${commands.length} ${instructionLabel}! Todos os objetivos foram alcançados.`
         );
         return;
       }
