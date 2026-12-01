@@ -14,6 +14,8 @@ Iniciantes frequentemente enfrentam duas barreiras: a frustração precoce com e
 - **Espelhamento de código em tempo real:** Um painel lateral traduz os blocos instantaneamente para código equivalente (sintaxe inspirada em Python) e destaca linha por linha durante a execução, familiarizando o estudante com a leitura de código real.
 - **Diagnóstico didático:** Ao encontrar uma parede, sair dos limites do mapa ou deixar de coletar um núcleo de energia, a execução para na instrução exata da falha e explica o motivo em linguagem clara.
 
+Link do repositório: https://github.com/heitor-vieira/PP-ProgIA
+
 ---
 
 ## 2. Principais Funcionalidades

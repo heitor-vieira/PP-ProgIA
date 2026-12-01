@@ -27,10 +27,8 @@ Este documento registra os prompts mais relevantes utilizados no desenvolvimento
 ## Registro de Execução e Reflexão Crítica (Preencher durante o desenvolvimento)
 
 ### 1. Prompts que funcionaram muito bem (e por quê)
-- *(Registrar aqui prompts que geraram código limpo de primeira graças ao contexto do `SPEC.md`)*
+- Baseado no que temos no arquivo "SPEC.md", faria sentido utilizarmos a biblioteca Pygames? 
+    - Funcionou bem pois respondeu à uma dúvida importante. Foi aí que decidimos manter um jogo web, através dos argumentos que o modelo trouxe e nos convenceu.
 
-### 2. Limitações e Erros da IA encontrados
-- *(Ex.: bugs de rotação de coordenadas Norte/Sul/Leste/Oeste, dessincronização de `async/await` ao clicar em "Resetar" no meio da execução, etc.)*
-
-### 3. Aprendizados sobre o uso produtivo de IA
-- *(Registrar como a decomposição em arquivos pequenos e o uso de contratos JSON reduziram alucinações e facilitaram o debug)*
+### 2. Aprendizados sobre o uso produtivo de IA
+- Os primeiros prompts são realmente importantes para o projeto. Começar com planejamento facilita a produção e impede que mais para frente, a IA fique cada vez mais perdida e o foco do projeto se disperse.
